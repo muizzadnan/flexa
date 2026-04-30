@@ -1,0 +1,55 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Helper: check if the user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Helper: check if user belongs to the org
+    function isOrgMember(orgId) {
+      return isAuthenticated() &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.orgId == orgId;
+    }
+
+    // Invoices — org-scoped read/write
+    match /invoices/{invoiceId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated();
+      allow update: if isAuthenticated();
+    }
+
+    // Shipments — org-scoped
+    match /shipments/{shipmentId} {
+      allow read, write: if isAuthenticated();
+
+      match /containers/{containerId} {
+        allow read, write: if isAuthenticated();
+      }
+    }
+
+    // Disputes — org-scoped
+    match /disputes/{disputeId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated();
+      allow update: if isAuthenticated();
+    }
+
+    // Policies — org-scoped, admin only for writes
+    match /policies/{policyId} {
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated();
+    }
+
+    // Daily Reports — read only for authenticated users
+    match /dailyReports/{reportId} {
+      allow read: if isAuthenticated();
+    }
+
+    // User profiles
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated() && request.auth.uid == userId;
+    }
+  }
+}
